@@ -183,14 +183,43 @@ public:
     void build()
     {
         struct R { qreal x, y, w, h; };
-        const R rects[] = {
-            {0,   32,  800, 16}, {0, 584, 800, 16},
-            {0,   32,  16, 568}, {784, 32, 16, 568},
-            {160, 120, 16, 360}, {160, 120, 240, 16},
-            {320, 260, 300, 16}, {480, 380, 16, 204},
-            {620, 120, 16, 200}, {260, 440, 140, 16},
-        };
-        for (const R& r : rects)
+        // the outer walls are the same in every level
+        QList<R> rects;
+        rects << R{0, 32, 800, 16} << R{0, 584, 800, 16}
+              << R{0, 32, 16, 568} << R{784, 32, 16, 568};
+
+        // the inner walls change with the level
+        switch (m_number)
+        {
+        case 1:
+            rects << R{160, 120, 16, 360} << R{160, 120, 240, 16}
+                  << R{320, 260, 300, 16} << R{480, 380, 16, 204}
+                  << R{620, 120, 16, 200} << R{260, 440, 140, 16};
+            break;
+        case 2:
+            // three long bars, the gaps swap sides so you zigzag up
+            rects << R{16, 440, 560, 16} << R{224, 300, 560, 16}
+                  << R{16, 170, 560, 16};
+            break;
+        case 3:
+            // three tall walls, the gaps swap between bottom and top
+            rects << R{200, 48, 16, 420} << R{400, 164, 16, 420}
+                  << R{600, 48, 16, 420};
+            break;
+        case 4:
+            // two gates in the middle and a small chamber around the exit
+            rects << R{250, 48, 16, 250} << R{250, 400, 16, 184}
+                  << R{500, 48, 16, 150} << R{500, 300, 16, 284}
+                  << R{640, 150, 144, 16};
+            break;
+        case 5:
+            // the vault chamber in the middle and two barriers
+            rects << R{300, 150, 200, 16} << R{300, 150, 16, 150}
+                  << R{484, 150, 16, 150} << R{200, 300, 16, 284}
+                  << R{650, 200, 16, 384};
+            break;
+        }
+        for (const R& r : std::as_const(rects))
 
         {
             Wall* w = new Wall(r.x, r.y, r.w, r.h);
@@ -311,28 +340,13 @@ public:
         m_clues = new ClueTracker(this);
         m_clueHud = new ClueHUD(m_scene, m_clues, this);
 
-        m_puzzles.append(new TwinSealsPuzzle(m_scene, 1, this));
-        m_puzzles.append(new GlyphFloorPuzzle(m_scene, 1, this));
-        m_level->setClueTotal(2);
-
-        // spike traps in two corridors, the second one is half a cycle behind
-        m_hazards.append(new SpikeTrap(296, 456, 48, 128, 10, 0));
-        m_hazards.append(new SpikeTrap(548, 280, 48, 112, 10, 75));
-        for (int i = 0; i < m_hazards.size(); i++)
-            m_scene->addItem(m_hazards[i]);
-
-        // a clue goes to the tracker and counts for the level exit
-        for (int i = 0; i < m_puzzles.size(); i++) {
-            connect(m_puzzles[i], &Puzzle::clueEarned, m_clues, &ClueTracker::addClue);
-            connect(m_puzzles[i], &Puzzle::clueEarned, m_level, &Level::clueFound);
-            connect(m_level, &Level::restarted, m_puzzles[i], &Puzzle::reset);
-        }
+        loadLevelContent(1);
 
         // on restart the traps start over and level 1 clues are lost
         connect(m_level, &Level::restarted, this, [this]() {
             for (int i = 0; i < m_hazards.size(); i++)
                 m_hazards[i]->reset();
-            m_clues->removeLevelClues(1);
+            m_clues->removeLevelClues(m_level->number());
         });
 
         connect(&m_timer, &QTimer::timeout, this, &Game::tick);
@@ -405,12 +419,61 @@ public slots:
         delete m_doneText;
         m_doneText = nullptr;
         m_level->nextLevel();
+        clearLevelContent();
+        loadLevelContent(m_level->number());
         m_hud->setLevel(m_level->number());
         m_timer.start(16);
         m_view->setFocus();
     }
 
 private:
+    // removes the puzzles and hazards of the level we just finished
+    void clearLevelContent()
+    {
+        qDeleteAll(m_puzzles);
+        m_puzzles.clear();
+        m_hazards.clear();   // the hazards get deleted with the other items below
+        qDeleteAll(m_levelItems);
+        m_levelItems.clear();
+    }
+
+    // builds the puzzles and hazards of one level
+    void loadLevelContent(int n)
+    {
+        // remember what is in the scene now, so we know later which items are new
+        QList<QGraphicsItem*> before = m_scene->items();
+
+        if (n == 1)
+        {
+            m_puzzles.append(new TwinSealsPuzzle(m_scene, 1, this));
+            m_puzzles.append(new GlyphFloorPuzzle(m_scene, 1, this));
+            m_level->setClueTotal(2);
+
+            // spike traps in two corridors, the second one is half a cycle behind
+            m_hazards.append(new SpikeTrap(296, 456, 48, 128, 10, 0));
+            m_hazards.append(new SpikeTrap(548, 280, 48, 112, 10, 75));
+        }
+        // levels 2 to 5 get their puzzles and hazards here later
+
+        for (int i = 0; i < m_hazards.size(); i++)
+            m_scene->addItem(m_hazards[i]);
+
+        // every new item without a parent in the scene belongs to this level
+        QList<QGraphicsItem*> after = m_scene->items();
+        for (int i = 0; i < after.size(); i++)
+        {
+            if (!before.contains(after[i]) && after[i]->parentItem() == nullptr)
+                m_levelItems.append(after[i]);
+        }
+
+        // a clue goes to the tracker and counts for the level exit
+        for (int i = 0; i < m_puzzles.size(); i++)
+        {
+            connect(m_puzzles[i], &Puzzle::clueEarned, m_clues, &ClueTracker::addClue);
+            connect(m_puzzles[i], &Puzzle::clueEarned, m_level, &Level::clueFound);
+            connect(m_level, &Level::restarted, m_puzzles[i], &Puzzle::reset);
+        }
+    }
     QGraphicsScene* m_scene   = nullptr;
     GameView*       m_view    = nullptr;
     Player*         m_player1 = nullptr;
@@ -420,6 +483,7 @@ private:
     ClueTracker*    m_clues   = nullptr;
     QList<Puzzle*>  m_puzzles;
     QList<Hazard*>  m_hazards;
+    QList<QGraphicsItem*> m_levelItems;   // everything the puzzles and hazards add to the scene
     ClueHUD*        m_clueHud = nullptr;
     QTimer          m_timer;
     QGraphicsSimpleTextItem* m_startText = nullptr;

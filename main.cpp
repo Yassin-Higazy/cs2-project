@@ -93,7 +93,7 @@ public:
 
         m_levelText = scene->addSimpleText("Level 1");
         QFont f = m_levelText->font();
-        f.setPointSize(14);
+        f.setPointSize(11);
         f.setBold(true);
         m_levelText->setFont(f);
         m_levelText->setBrush(Qt::white);
@@ -111,7 +111,22 @@ public:
         updateBar(m_bar2, p2->health(), p2->maxHealth());
     }
 
-    void setLevel(int n) { m_levelText->setText(QString("Level %1").arg(n)); }
+    void setLevel(int n)
+    {
+        // every level has its own place
+        QString place;
+        switch (n)
+        {
+        case 1: place = "Temple Ruins"; break;
+        case 2: place = "Old Library"; break;
+        case 3: place = "Sunken Cove"; break;
+        case 4: place = "Old Mine"; break;
+        case 5: place = "Treasure Vault"; break;
+        }
+        m_levelText->setText(QString("Level %1: %2").arg(n).arg(place));
+        // keep the text inside the window
+        m_levelText->setPos(790 - m_levelText->boundingRect().width(), 5);
+    }
 
 private:
     struct Bar {
@@ -250,7 +265,7 @@ public:
 
     void checkExit()
     {
-        if (allCluesFound() && bothAtExit())
+       if (m_number < 5 && allCluesFound() && bothAtExit())
             emit levelComplete();
     }
 
@@ -396,12 +411,23 @@ public slots:
             m_hazards[i]->tick(m_player1, m_player2);
         m_clueHud->step(keys);
         m_level->checkExit();
+        // touching the treasure only works once we have every clue
+        if (m_treasure && !m_waitingNext && hasAllClues()
+            && (m_player1->collidesWithItem(m_treasure) || m_player2->collidesWithItem(m_treasure)))
+            finishLevel();
+        // press N to skip the level (for the demo)
+        if (keys.contains(Qt::Key_N) && !m_waitingNext)
+            finishLevel();
     }
+
+
 
     void finishLevel()
     {
         m_timer.stop();
         QString msg = "Level " + QString::number(m_level->number()) + " Complete!\nClick to continue";
+        if (m_level->number() == 5)
+            msg = "Congratulations!\nYou found the treasure!\nClick to exit";
         m_doneText = m_scene->addSimpleText(msg);
         m_doneText->setBrush(QColor(60, 40, 20));
         m_doneText->setFont(QFont("Arial", 32, QFont::Bold));
@@ -415,6 +441,11 @@ public slots:
         if (!m_waitingNext)
             return;
         m_waitingNext = false;
+        if (m_level->number() == 5)
+        {
+            QCoreApplication::quit();
+            return;
+        }
         m_scene->removeItem(m_doneText);
         delete m_doneText;
         m_doneText = nullptr;
@@ -435,13 +466,30 @@ private:
         m_hazards.clear();   // the hazards get deleted with the other items below
         qDeleteAll(m_levelItems);
         m_levelItems.clear();
+        m_treasure = nullptr;
     }
 
+    // the treasure only opens when the team has every clue
+    bool hasAllClues()
+    {
+        return m_clues->hasClue("Vault Tablet") && m_clues->hasClue("Glyph Scroll")
+        && m_clues->hasClue("Ink Page") && m_clues->hasClue("Tide Carving")
+            && m_clues->hasClue("Miner's Key");
+    }
     // builds the puzzles and hazards of one level
     void loadLevelContent(int n)
     {
         // remember what is in the scene now, so we know later which items are new
         QList<QGraphicsItem*> before = m_scene->items();
+        // every level has its own background colour
+        switch (n)
+        {
+        case 1: m_scene->setBackgroundBrush(QColor(194, 170, 120)); break;
+        case 2: m_scene->setBackgroundBrush(QColor(170, 140, 110)); break;
+        case 3: m_scene->setBackgroundBrush(QColor(120, 170, 190)); break;
+        case 4: m_scene->setBackgroundBrush(QColor(120, 110, 105)); break;
+        case 5: m_scene->setBackgroundBrush(QColor(190, 150, 70)); break;
+        }
 
         if (n == 1)
         {
@@ -454,6 +502,12 @@ private:
             m_hazards.append(new SpikeTrap(548, 280, 48, 112, 10, 75));
         }
         // levels 2 to 5 get their puzzles and hazards here later
+        if (n == 5)
+        {
+            // the treasure sits inside the vault chamber
+            m_treasure = m_scene->addRect(370, 220, 60, 40, QPen(QColor(120, 80, 0), 3), QBrush(QColor(240, 200, 40)));
+            m_treasure->setZValue(1);
+        }
 
         for (int i = 0; i < m_hazards.size(); i++)
             m_scene->addItem(m_hazards[i]);
@@ -480,6 +534,7 @@ private:
     Player*         m_player2 = nullptr;
     Level*          m_level   = nullptr;
     HUD*            m_hud     = nullptr;
+    QGraphicsRectItem* m_treasure = nullptr;
     ClueTracker*    m_clues   = nullptr;
     QList<Puzzle*>  m_puzzles;
     QList<Hazard*>  m_hazards;

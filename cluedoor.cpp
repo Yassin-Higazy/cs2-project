@@ -4,8 +4,9 @@
 #include <cmath>
 
 
-const int NearDistance = 50; // the distance from the vault gate that the players have to be to open it with the clue
+const int NearDistance = 80; // the distance from the vault gate that the players have to be to open it with the clue
 
+// creates the vault gate and the text above it that shows which clue is needed, then starts in the closed state
 ClueDoor::ClueDoor(QGraphicsScene* s, int level, ClueTracker* tracker, QString clueTitle,
                    qreal x, qreal y, qreal w, qreal h, QObject* parent)
     : Puzzle(s, level, parent), tracker(tracker), clueTitle(clueTitle)
@@ -26,6 +27,7 @@ ClueDoor::ClueDoor(QGraphicsScene* s, int level, ClueTracker* tracker, QString c
     reset();
 }
 
+// called every tick, opens the gate if a player is near it and the players already have the clue from an earlier level
 void ClueDoor::tick(Player* p1, Player* p2)
 {
     if (solved)
@@ -39,6 +41,7 @@ void ClueDoor::tick(Player* p1, Player* p2)
     }
 }
 
+// returns true if the distance between the player's center and the gate's center is within NearDistance
 bool ClueDoor::playerNear(Player* p)
 {
     if (!p)
@@ -53,6 +56,7 @@ bool ClueDoor::playerNear(Player* p)
     return distance <= NearDistance;
 }
 
+// back to how it was at the start of the level: gate closed and the text showing again
 void ClueDoor::reset()
 {
     gate->close();

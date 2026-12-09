@@ -23,6 +23,9 @@ qt_add_executable(LostExpedition MANUAL_FINALIZATION
     hazard.h hazard.cpp
     spiketrap.h spiketrap.cpp
     vaultgate.h vaultgate.cpp
+    movinghazard.h movinghazard.cpp
+    acidpool.h acidpool.cpp
+    colorswitchpuzzle.h colorswitchpuzzle.cpp
     resources.qrc
 )
 target_link_libraries(LostExpedition PRIVATE Qt6::Widgets)

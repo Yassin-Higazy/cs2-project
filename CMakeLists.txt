@@ -11,7 +11,9 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets)
 qt_add_executable(LostExpedition MANUAL_FINALIZATION
     main.cpp
     wall.h
-    player.h
+    player.h player.cpp
+    gameview.h gameview.cpp
+    hud.h hud.cpp
     clue.h
     cluetracker.h cluetracker.cpp
     cluehud.h cluehud.cpp

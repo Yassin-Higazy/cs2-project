@@ -30,6 +30,7 @@
 #include "glyphfloorpuzzle.h"
 #include "hazard.h"
 #include "spiketrap.h"
+#include "levelpuzzles.h"
 
 class Level : public QObject
 {
@@ -214,6 +215,16 @@ public:
         m_startText->setFont(QFont("Arial", 32, QFont::Bold));
         m_startText->setZValue(50);
         m_startText->setPos((800 - m_startText->boundingRect().width()) / 2, 270);
+        // the story, shown on the start screen
+        m_startText->setText("THE LOST EXPEDITION\n\nTwo explorers follow an old map to a vault\nburied deep under the desert.\nEvery place on the way hides a clue.\nWork together, find them all,\nand open the vault.\n\nClick to start");
+        m_startText->setFont(QFont("Arial", 16, QFont::Bold));
+        m_startText->setPos((800 - m_startText->boundingRect().width()) / 2,
+                            (600 - m_startText->boundingRect().height()) / 2);
+        // a solid panel behind the story so the text is easy to read
+        QGraphicsRectItem* panel = new QGraphicsRectItem(m_startText->boundingRect().adjusted(-20, -15, 20, 15), m_startText);
+        panel->setBrush(QColor(240, 225, 190));
+        panel->setPen(QPen(QColor(60, 40, 20), 3));
+        panel->setFlag(QGraphicsItem::ItemStacksBehindParent);
 
         connect(m_view, &GameView::clicked, this, &Game::beginGame);
         connect(m_level, &Level::levelComplete, this, &Game::finishLevel);
@@ -316,9 +327,12 @@ private:
     // the treasure only opens when the team has every clue
     bool hasAllClues()
     {
-        return m_clues->hasClue("Vault Tablet") && m_clues->hasClue("Glyph Scroll")
-        && m_clues->hasClue("Ink Page") && m_clues->hasClue("Tide Carving")
-            && m_clues->hasClue("Miner's Key");
+        return m_clues->count() >=10;
+    }
+    // adds one solid wall to the scene (used for the small closets)
+    void addWall(qreal x, qreal y, qreal w, qreal h)
+    {
+        m_scene->addItem(new Wall(x, y, w, h));
     }
     // builds the puzzles and hazards of one level
     void loadLevelContent(int n)
@@ -346,11 +360,87 @@ private:
             m_hazards.append(new SpikeTrap(548, 280, 48, 112, 10, 75));
         }
         // levels 2 to 5 get their puzzles and hazards here later
+        if (n == 2)
+        {
+            // top left closet: one player holds the plate, the other takes the chest
+            m_puzzles.append(new HoldDoorPuzzle(m_scene, 2, QPointF(600, 110), QRectF(560, 48, 16, 122),
+                                                QPointF(300, 100), Clue("Ink Page", "The scholar hid his notes where the shelves meet.", 2), this));
+
+            // small closet at the bottom, the pad only works if we have the Vault Tablet from level 1
+            addWall(380, 520, 100, 16);
+            addWall(464, 536, 16, 48);
+            m_puzzles.append(new ClueLockPuzzle(m_scene, 2, m_clues, "Vault Tablet", QPointF(300, 470),
+                                                QRectF(380, 536, 16, 48), QPointF(415, 550), Clue("Old Map", "The way out is where the shelves end.", 2), this));
+            m_level->setClueTotal(2);
+
+            // a trap that moves up and down in the middle corridor
+            m_hazards.append(new PatrolHazard(400, 322, 30, 30, 10, 400, 408, 1.5));
+        }
+        if (n == 3)
+        {
+            // collect the three relics, then the chest shows up
+            QList<QPointF> relics;
+            relics << QPointF(90, 250) << QPointF(300, 250) << QPointF(500, 300);
+            m_puzzles.append(new RelicHuntPuzzle(m_scene, 3, relics, QPointF(480, 520),
+                                                 Clue("Tide Carving", "The tide hides the way where the water is deepest.", 3), this));
+
+            // bottom right closet, one player holds the plate while the other goes in
+            addWall(680, 480, 104, 16);
+            m_puzzles.append(new HoldDoorPuzzle(m_scene, 3, QPointF(640, 300), QRectF(680, 496, 16, 88),
+                                                QPointF(730, 540), Clue("Shell Key", "A shell opens what the sea locked.", 3), this));
+            m_level->setClueTotal(2);
+
+            // a trap that slides left and right in the second corridor
+            m_hazards.append(new PatrolHazard(220, 300, 40, 20, 10, 350, 300, 2));
+        }
+        if (n == 4)
+        {
+            // top left closet, plate and door
+            addWall(16, 150, 140, 16);
+            m_puzzles.append(new HoldDoorPuzzle(m_scene, 4, QPointF(80, 260), QRectF(140, 48, 16, 102),
+                                                QPointF(60, 90), Clue("Miner's Key", "The mine only opens for the one who holds the key.", 4), this));
+
+            // bottom closet, the pad needs the Ink Page from level 2
+            addWall(380, 500, 120, 16);
+            m_puzzles.append(new ClueLockPuzzle(m_scene, 4, m_clues, "Ink Page", QPointF(300, 440),
+                                                QRectF(380, 516, 16, 68), QPointF(430, 540), Clue("Old Lantern", "Light shows what the dark mine hides.", 4), this));
+            m_level->setClueTotal(2);
+
+            // a trap that slides left and right near the exit
+            m_hazards.append(new PatrolHazard(530, 225, 30, 30, 10, 740, 225, 2));
+            // a faster trap going up and down in the first room
+            m_hazards.append(new PatrolHazard(150, 200, 30, 30, 10, 150, 480, 2.5));
+            // a turret at the top of the middle room shooting down
+            m_hazards.append(new Turret(300, 52, 0, 1, 90, 3, 10));
+            // a turret near the exit shooting left along the top
+            m_hazards.append(new Turret(764, 100, -1, 0, 100, 3, 10));
+        }
+
         if (n == 5)
         {
             // the treasure sits inside the vault chamber
             m_treasure = m_scene->addRect(370, 220, 60, 40, QPen(QColor(120, 80, 0), 3), QBrush(QColor(240, 200, 40)));
             m_treasure->setZValue(1);
+            // relics lying around, taking all of them makes the chest appear
+            QList<QPointF> relics;
+            relics << QPointF(100, 350) << QPointF(300, 500) << QPointF(580, 450) << QPointF(450, 350);
+            m_puzzles.append(new RelicHuntPuzzle(m_scene, 5, relics, QPointF(400, 540),
+                                                 Clue("Golden Idol", "The idol shows the way into the vault.", 5), this));
+
+            // right side closet, plate and door
+            addWall(720, 480, 64, 16);
+            m_puzzles.append(new HoldDoorPuzzle(m_scene, 5, QPointF(680, 300), QRectF(720, 496, 16, 88),
+                                                QPointF(745, 540), Clue("Vault Seal", "Only the seal can open the treasure.", 5), this));
+
+            // a trap sliding along the lower hall
+            m_hazards.append(new PatrolHazard(230, 420, 36, 36, 10, 610, 420, 2.5));
+            // a second trap going up and down in the middle of the hall
+            m_hazards.append(new PatrolHazard(560, 310, 30, 30, 10, 560, 560, 3));
+            // a trap guarding the plate on the right side
+            m_hazards.append(new PatrolHazard(740, 210, 30, 30, 10, 740, 440, 2.5));
+            // a turret at the top shooting down, and one in the hall shooting left
+            m_hazards.append(new Turret(410, 52, 0, 1, 80, 4, 10));
+            m_hazards.append(new Turret(632, 380, -1, 0, 100, 3.5, 10));
         }
 
         for (int i = 0; i < m_hazards.size(); i++)

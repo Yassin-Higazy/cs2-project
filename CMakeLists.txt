@@ -28,6 +28,7 @@ qt_add_executable(LostExpedition MANUAL_FINALIZATION
     cluedoor.h cluedoor.cpp
     timeddoorpuzzle.h timeddoorpuzzle.cpp
     resources.qrc
+    levelpuzzles.h
 )
 target_link_libraries(LostExpedition PRIVATE Qt6::Widgets)
 set_target_properties(LostExpedition PROPERTIES

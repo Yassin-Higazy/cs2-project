@@ -25,6 +25,9 @@ qt_add_executable(LostExpedition MANUAL_FINALIZATION
     hazard.h hazard.cpp
     spiketrap.h spiketrap.cpp
     vaultgate.h vaultgate.cpp
+    movinghazard.h movinghazard.cpp
+    acidpool.h acidpool.cpp
+    colorswitchpuzzle.h colorswitchpuzzle.cpp
     cluedoor.h cluedoor.cpp
     timeddoorpuzzle.h timeddoorpuzzle.cpp
     resources.qrc
